@@ -1,0 +1,119 @@
+.section {
+  --pool: var(--gold);
+  --pool-a: 10%;
+  --pool-x: 25%;
+  --pool-y: 60%;
+  --pool2: var(--nebula);
+  --pool2-a: 12%;
+  --pool2-x: 80%;
+  --pool2-y: 40%;
+}
+
+.panel {
+  --accent: var(--gold);
+  overflow: hidden;
+  padding: clamp(32px, 6vw, 72px) clamp(24px, 6vw, 72px) clamp(80px, 10vw, 120px);
+  background:
+    radial-gradient(
+      60% 80% at 15% 0%,
+      color-mix(in srgb, var(--gold) 12%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      60% 80% at 90% 30%,
+      color-mix(in srgb, var(--nebula) 18%, transparent),
+      transparent 70%
+    ),
+    var(--surface-1);
+}
+
+.title {
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-weight: 600;
+  font-size: clamp(var(--fs-2xl), 5vw, var(--fs-4xl));
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+
+.text {
+  margin-top: var(--s-5);
+  max-width: 56ch;
+  font-size: var(--fs-md);
+  color: var(--text-2);
+}
+
+.emailRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3) var(--s-5);
+  margin-top: var(--s-6);
+}
+
+.email {
+  font-weight: 600;
+  font-size: clamp(var(--fs-lg), 3vw, var(--fs-xl));
+  color: var(--text-1);
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 6px;
+  overflow-wrap: anywhere;
+  transition: text-decoration-color var(--dur-ui) ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .email:hover {
+    text-decoration-color: var(--gold);
+  }
+}
+
+.copy {
+  display: inline-grid;
+  min-width: 120px;
+}
+
+.copyLabel,
+.copiedLabel {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition:
+    opacity 200ms ease,
+    filter 200ms ease;
+}
+
+.copiedLabel {
+  opacity: 0;
+  filter: blur(2px);
+  color: var(--aurora);
+}
+
+.copy[data-copied] .copyLabel {
+  opacity: 0;
+  filter: blur(2px);
+}
+
+.copy[data-copied] .copiedLabel {
+  opacity: 1;
+  filter: none;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  margin-top: var(--s-6);
+}
+
+.horizon {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: clamp(48px, 8vw, 96px);
+  pointer-events: none;
+  filter: drop-shadow(0 -4px 14px color-mix(in srgb, var(--aurora) 35%, transparent));
+}

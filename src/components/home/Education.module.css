@@ -1,0 +1,116 @@
+.section {
+  --pool: var(--gold);
+  --pool-a: 5%;
+  --pool-x: 10%;
+  --pool-y: 20%;
+}
+
+.timeline {
+  position: relative;
+  margin: var(--s-7) 0 0;
+  padding: 0 0 0 36px;
+  list-style: none;
+  display: grid;
+  gap: var(--s-7);
+  max-width: 760px;
+}
+
+/* 1px gradient line connecting the items */
+.timeline::before {
+  content: "";
+  position: absolute;
+  left: 7px;
+  top: 8px;
+  bottom: 8px;
+  width: 1px;
+  background: linear-gradient(
+    to bottom,
+    var(--gold),
+    color-mix(in srgb, var(--telem) 40%, transparent) 60%,
+    transparent
+  );
+}
+
+.item {
+  position: relative;
+}
+
+.dot {
+  position: absolute;
+  left: -36px;
+  top: 4px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--space-1);
+  border: 1px solid color-mix(in srgb, var(--gold) 50%, transparent);
+}
+
+.dot::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: var(--gold);
+}
+
+/* the current item (MSc) has a soft pulsing ring */
+.item[data-current] .dot::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 1px solid var(--gold);
+  animation: pulse 2.4s var(--ease-out) infinite;
+}
+
+@keyframes pulse {
+  0% {
+    opacity: 0.7;
+    transform: scale(0.6);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .item[data-current] .dot::after {
+    animation-name: pulseFade;
+  }
+  @keyframes pulseFade {
+    0%,
+    100% {
+      opacity: 0.15;
+    }
+    50% {
+      opacity: 0.6;
+    }
+  }
+}
+
+.when {
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--gold);
+}
+
+.what {
+  margin-top: 6px;
+  font-weight: 600;
+  font-size: var(--fs-md);
+  line-height: 1.35;
+}
+
+.where {
+  margin-top: 4px;
+  color: var(--text-2);
+}
+
+.note {
+  margin-top: 4px;
+  color: var(--text-3);
+  max-width: 68ch;
+}

@@ -1,0 +1,95 @@
+.section {
+  --pool: var(--nebula);
+  --pool-a: 9%;
+  --pool-x: 20%;
+  --pool-y: 50%;
+  --pool2: var(--telem);
+  --pool2-a: 5%;
+  --pool2-x: 88%;
+  --pool2-y: 30%;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--s-6);
+  margin-top: var(--s-7);
+  align-items: start;
+}
+
+.prose {
+  grid-column: 1 / span 7;
+  display: grid;
+  gap: var(--s-5);
+  font-size: var(--fs-md);
+  line-height: 1.6;
+  color: var(--text-1);
+  max-width: 62ch;
+}
+
+.prose p + p {
+  color: var(--text-2);
+}
+
+.photo {
+  position: relative;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  padding: 3px;
+  background: conic-gradient(from 200deg, var(--telem), var(--nebula), var(--gold), var(--telem));
+}
+
+.photo img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 3px solid var(--space-1);
+}
+
+.offscreen {
+  --accent: var(--lavender);
+  grid-column: 9 / span 4;
+  padding: var(--s-6);
+  border-radius: var(--r-panel);
+}
+
+.offTitle {
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-weight: 600;
+  font-size: var(--fs-lg);
+  letter-spacing: -0.01em;
+}
+
+.offList {
+  display: grid;
+  gap: var(--s-4);
+  margin: var(--s-5) 0 0;
+}
+
+.offList li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: var(--s-3);
+  align-items: start;
+  color: var(--text-2);
+  line-height: 1.5;
+}
+
+.icon {
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  color: var(--text-2);
+}
+
+@media (max-width: 1023px) {
+  .prose,
+  .offscreen {
+    grid-column: 1 / -1;
+  }
+  .offscreen {
+    max-width: 560px;
+  }
+}

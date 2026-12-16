@@ -1,0 +1,226 @@
+.section {
+  --pool-x: 90%;
+  --pool-y: 5%;
+}
+
+.head {
+  margin-bottom: var(--s-9);
+}
+
+.rows {
+  display: grid;
+  gap: var(--s-10);
+  margin: 0;
+}
+
+.row {
+  position: relative;
+  isolation: isolate;
+}
+
+/* each row tints its own light pool with its project colour */
+.row::before {
+  content: "";
+  position: absolute;
+  inset: -25% -15%;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(
+    50% 55% at var(--row-x, 30%) 50%,
+    color-mix(in srgb, var(--accent) 9%, transparent),
+    transparent 70%
+  );
+}
+
+.row[data-flip]::before {
+  --row-x: 70%;
+}
+
+.grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: var(--s-6);
+  align-items: center;
+}
+
+.visualWrap {
+  grid-column: 1 / span 7;
+}
+
+.visual {
+  padding: clamp(20px, 3vw, 36px);
+  transition:
+    transform var(--dur-ui) var(--ease-out),
+    box-shadow var(--dur-ui) ease;
+}
+
+.text {
+  grid-column: 8 / span 5;
+  padding-left: var(--s-5);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.row[data-flip] .visualWrap {
+  grid-column: 6 / span 7;
+  order: 2;
+}
+
+.row[data-flip] .text {
+  grid-column: 1 / span 5;
+  order: 1;
+  padding-left: 0;
+  padding-right: var(--s-5);
+}
+
+.context {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.title {
+  margin-top: var(--s-2);
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-weight: 600;
+  font-size: clamp(var(--fs-xl), 3vw, var(--fs-2xl));
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.stretched {
+  color: var(--text-1);
+  text-decoration: none;
+}
+
+/* the whole row is clickable via the title link */
+.stretched::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: var(--r-panel);
+}
+
+.stretched:focus-visible {
+  outline: none;
+}
+
+.stretched:focus-visible::after {
+  outline: 2px solid var(--telem);
+  outline-offset: 6px;
+}
+
+.summary {
+  margin-top: var(--s-4);
+  font-size: var(--fs-md);
+  line-height: 1.55;
+  color: var(--text-2);
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-4) var(--s-6);
+  margin-top: var(--s-5);
+}
+
+.fact {
+  display: flex;
+  flex-direction: column-reverse;
+  /* in column-reverse, flex-end is the top: figures share one line */
+  justify-content: flex-end;
+  max-width: 150px;
+}
+
+.fact dd {
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-weight: 600;
+  font-size: var(--fs-xl);
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.fact dt {
+  margin-top: 4px;
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+  color: var(--text-3);
+}
+
+.chips {
+  margin-top: var(--s-5);
+}
+
+.links {
+  margin-top: var(--s-4);
+}
+
+/* things inside the row stay separately clickable above the stretched link */
+.links a,
+.visual :global(a),
+.visual :global(button) {
+  position: relative;
+  z-index: 2;
+}
+
+.secondary {
+  color: var(--text-2);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 4px;
+  transition:
+    color var(--dur-ui) ease,
+    text-decoration-color var(--dur-ui) ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .secondary:hover {
+    color: var(--text-1);
+    text-decoration-color: var(--text-3);
+  }
+  .row:hover .visual {
+    transform: translateY(-4px);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.06),
+      0 40px 90px -30px color-mix(in srgb, var(--accent) 55%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .visual {
+    transition: box-shadow var(--dur-ui) ease;
+  }
+}
+
+/* Tablet: a bit more room for the text */
+@media (max-width: 1023px) {
+  .visualWrap,
+  .row[data-flip] .visualWrap {
+    grid-column: 1 / -1;
+    order: 1;
+  }
+  .text,
+  .row[data-flip] .text {
+    grid-column: 1 / -1;
+    order: 2;
+    margin-top: var(--s-6);
+    padding: 0;
+    max-width: 640px;
+  }
+}
+
+/* Mobile: stack visual above text, 64px between projects */
+@media (max-width: 767px) {
+  .head {
+    margin-bottom: var(--s-7);
+  }
+  .rows {
+    gap: var(--s-8);
+  }
+}
