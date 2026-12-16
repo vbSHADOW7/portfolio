@@ -4,6 +4,7 @@ import { DownloadIcon, GitHubIcon, LinkedInIcon } from "../icons";
 import { Reveal } from "../Reveal";
 import { stagger } from "@/lib/stagger";
 import { CopyEmail } from "./CopyEmail";
+import { PlanetView } from "../planet/PlanetView";
 import styles from "./Contact.module.css";
 
 export function Contact() {
@@ -45,7 +46,15 @@ export function Contact() {
               </a>
             )}
           </div>
-          {/* thin planet-horizon arc along the bottom edge */}
+          {/* Earth's edge along the bottom, with an aurora-teal glow; the painted arc below is its fallback */}
+          <PlanetView
+            map="earth-2k"
+            accent="#3FD0C9"
+            variant="limb"
+            spin={240}
+            sun={[0.55, 0.75, 0.2]}
+            className={styles.planet}
+          />
           <svg
             className={styles.horizon}
             viewBox="0 0 1200 120"

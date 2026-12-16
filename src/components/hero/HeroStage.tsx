@@ -73,6 +73,7 @@ export function HeroStage({ moons }: { moons: MoonSpec[] }) {
     screen: [],
     onFrame: () => {},
     onReady: () => {},
+    recede: 0,
   });
 
   /* ---------- decide: poster only, or load the live scene (and when) ---------- */
@@ -183,6 +184,33 @@ export function HeroStage({ moons }: { moons: MoonSpec[] }) {
       io.disconnect();
       ro.disconnect();
       document.removeEventListener("visibilitychange", update);
+    };
+  }, []);
+
+  /* ---------- the system recedes and dims as the page scrolls away ---------- */
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el || new URLSearchParams(window.location.search).has("poster")) return;
+    const rm = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let raf = 0;
+    const apply = () => {
+      raf = 0;
+      const h = el.offsetHeight || window.innerHeight;
+      const p = rm.matches ? 0 : Math.min(1, Math.max(0, window.scrollY / (h * 0.9)));
+      // the live scene pulls its camera back (see Scene's Rig); the stage just dims
+      bridgeRef.current.recede = p;
+      el.style.opacity = p > 0 ? (1 - 0.75 * p).toFixed(3) : "";
+    };
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(apply);
+    };
+    apply();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    rm.addEventListener("change", apply);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", onScroll);
+      rm.removeEventListener("change", apply);
     };
   }, []);
 

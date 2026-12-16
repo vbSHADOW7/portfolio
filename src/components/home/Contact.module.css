@@ -12,6 +12,7 @@
 .panel {
   --accent: var(--gold);
   overflow: hidden;
+  isolation: isolate;
   padding: clamp(32px, 6vw, 72px) clamp(24px, 6vw, 72px) clamp(80px, 10vw, 120px);
   background:
     radial-gradient(
@@ -116,4 +117,28 @@
   height: clamp(48px, 8vw, 96px);
   pointer-events: none;
   filter: drop-shadow(0 -4px 14px color-mix(in srgb, var(--aurora) 35%, transparent));
+}
+
+.planet {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: clamp(110px, 16vw, 200px);
+  pointer-events: none;
+  z-index: -1;
+  opacity: 0;
+  transition: opacity 900ms var(--ease-out);
+}
+
+.planet[data-ready] {
+  opacity: 1;
+}
+
+.panel:has(.planet[data-ready]) .horizon {
+  opacity: 0;
+}
+
+.horizon {
+  transition: opacity 900ms var(--ease-out);
 }

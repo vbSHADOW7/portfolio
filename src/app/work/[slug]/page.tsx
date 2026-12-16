@@ -3,7 +3,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ViewTransition } from "react";
 import { caseStudies } from "@/content/content";
-import { accentStyle } from "@/lib/theme";
+import { ACCENT_HEX, accentStyle } from "@/lib/theme";
+import { WORLD_MAP } from "@/lib/worlds";
+import { PlanetView } from "@/components/planet/PlanetView";
 import { projectScreenshots } from "@/lib/assets";
 import { BackIcon } from "@/components/icons";
 import { ExternalLink } from "@/components/ExternalLink";
@@ -65,6 +67,16 @@ export default async function CaseStudyPage({ params }: Params) {
           </Link>
 
           <header className={styles.header}>
+            {/* this project's moon from the hero, turning slowly on its orbit */}
+            <div className={styles.planet} aria-hidden="true">
+              <PlanetView
+                map={WORLD_MAP[cs.world]}
+                accent={ACCENT_HEX[cs.accent]}
+                orbit
+                spin={60}
+                className={styles.planetCanvas}
+              />
+            </div>
             <p className={styles.context}>{cs.context}</p>
             <ViewTransition name={`title-${cs.slug}`} share="morph" default="none">
               <h1 className={styles.title}>{cs.title}</h1>

@@ -20,6 +20,7 @@ import {
   type Variant,
 } from "./system";
 import * as S from "./shaders";
+import { WORLD_MAP, textureUrl } from "@/lib/worlds";
 
 /* --------------------------------------------------------------------------
    Bridge: the DOM overlay (HeroStage) and the scene share this mutable object.
@@ -33,6 +34,8 @@ export type HeroBridge = {
   screen: MoonScreen[];
   onFrame: () => void;
   onReady: () => void;
+  /** 0 at the top of the page, 1 once the hero has scrolled away: the camera pulls back. */
+  recede: number;
 };
 
 export type SceneProps = {
@@ -49,7 +52,7 @@ export type SceneProps = {
 type Timeline = { dt: number; real: number; intro: number; sim: number; timeScale: number };
 
 const SUN_DIR = new THREE.Vector3(-0.9, 0.36, 0.12).normalize();
-const WORLD_INDEX = { verdant: 0, desert: 1, ice: 2, ocean: 3, lava: 4, rocky: 5 } as const;
+const RING_NORMAL = new THREE.Vector3(0, 1, 0).applyEuler(new THREE.Euler(0.06, 0, RING_TILT));
 const deg = (d: number) => (d * Math.PI) / 180;
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 const easeOutExpo = (x: number) => (x >= 1 ? 1 : 1 - Math.pow(2, -10 * x));
@@ -69,6 +72,8 @@ function mulberry32(seed: number) {
 
 /** Resting opacity of the dashed orbit paths. */
 const ORBIT_OPACITY = 0.26;
+/** Moon glow shell, relative to the moon's radius. */
+const MOON_ATMOS = 1.1;
 
 export default function Scene(props: SceneProps) {
   const { capture, lowPower, active } = props;
@@ -120,6 +125,7 @@ function Rig({
   intro,
   capture,
   coarse,
+  bridge,
   timeline,
 }: SceneProps & { timeline: React.RefObject<Timeline> }) {
   const { camera, size } = useThree();
@@ -183,8 +189,8 @@ function Rig({
 
     const base = cameraDistance(variant);
     const dolly = intro && !capture ? easeOutExpo(clamp01(tl.intro / 1.6)) : 1;
-    const D = base * (1.4 - 0.4 * dolly);
-    const el = CAMERA_ELEVATION + s.pitch;
+    const D = base * (1.4 - 0.4 * dolly) * (1 + 0.55 * bridge.current.recede);
+    const el = CAMERA_ELEVATION + s.pitch + 0.12 * bridge.current.recede;
     cam.position.set(
       D * Math.sin(s.yaw) * Math.cos(el),
       D * Math.sin(el),
@@ -371,7 +377,7 @@ function useLight() {
   return useMemo(
     () => ({
       uSunDir: { value: SUN_DIR.clone() },
-      uSunColor: { value: col("#FFE2B8") },
+      uSunColor: { value: col("#FFF3E4") },
       uFillColor: { value: col("#7CC4FF") },
     }),
     [],
@@ -407,8 +413,25 @@ function System({
   const light = useLight();
   const bridgeRef = bridge;
 
+  // NASA maps, loaded once; the scene reports ready only after they arrive.
+  const textures = useMemo(() => {
+    const loader = new THREE.TextureLoader();
+    const names = ["saturn", ...new Set(moons.map((m) => WORLD_MAP[m.world]))];
+    const state = { pending: names.length, map: {} as Record<string, THREE.Texture> };
+    for (const name of names) {
+      const done = () => {
+        state.pending--;
+      };
+      const t = loader.load(textureUrl(name), done, undefined, done);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = 4;
+      state.map[name] = t;
+    }
+    return state;
+  }, [moons]);
+
   const planet = useMemo(() => {
-    const ATMOS_RATIO = 1.13;
+    const ATMOS_RATIO = 1.05;
     return {
       ratio: ATMOS_RATIO,
       surface: new THREE.ShaderMaterial({
@@ -416,18 +439,17 @@ function System({
         fragmentShader: S.PLANET_FRAG,
         uniforms: {
           ...light,
-          uTime: { value: 0 },
-          uC1: { value: col("#1B2C5C") },
-          uC2: { value: col("#2B3F7A") },
-          uC3: { value: col("#6A4BD6") },
-          uHi: { value: col("#B79CFF") },
-          uRim: { value: col("#7CC4FF").multiplyScalar(0.9) },
+          uMap: { value: textures.map.saturn },
+          uRingN: { value: RING_NORMAL.clone() },
+          uInner: { value: RING_INNER },
+          uOuter: { value: RING_OUTER },
         },
       }),
       atmosphere: atmosphereMaterial(
-        col("#7CC4FF").multiplyScalar(1.15),
-        col("#6A4BD6"),
+        col("#F3E3B8").multiplyScalar(0.55),
+        col("#2B3F7A").multiplyScalar(0.4),
         ATMOS_RATIO,
+        0.7,
       ),
       ring: new THREE.ShaderMaterial({
         vertexShader: S.RING_VERT,
@@ -447,33 +469,34 @@ function System({
         depthWrite: false,
       }),
     };
-  }, [light]);
+  }, [light, textures]);
 
   const moonMats = useMemo(
     () =>
-      moons.map((m, i) => ({
+      moons.map((m) => ({
         surface: new THREE.ShaderMaterial({
           vertexShader: S.SPHERE_VERT,
           fragmentShader: S.MOON_FRAG,
           uniforms: {
             ...light,
             uTime: { value: 0 },
-            uWorld: { value: WORLD_INDEX[m.world] },
-            uSeed: { value: 3.1 + i * 7.7 },
+            uMap: { value: textures.map[WORLD_MAP[m.world]] },
+            uKind: { value: WORLD_MAP[m.world] === "earth" ? 1 : 0 },
             uBright: { value: 1 },
             uAlpha: { value: 1 },
             uAccent: { value: col(m.accentHex) },
           },
           transparent: true,
         }),
+        // a thin glow in the project's colour, over the natural surface
         atmosphere: atmosphereMaterial(
           col(m.accentHex),
-          col(m.accentHex).multiplyScalar(0.5),
-          1.22,
-          1,
+          col(m.accentHex).multiplyScalar(0.4),
+          MOON_ATMOS,
+          0.55,
         ),
       })),
-    [moons, light],
+    [moons, light, textures],
   );
 
   const orbitPoints = useMemo(
@@ -500,12 +523,13 @@ function System({
       planet.surface.dispose();
       planet.atmosphere.dispose();
       planet.ring.dispose();
+      Object.values(textures.map).forEach((t) => t.dispose());
       moonMats.forEach((m) => {
         m.surface.dispose();
         m.atmosphere.dispose();
       });
     },
-    [planet, moonMats],
+    [planet, moonMats, textures],
   );
 
   const planetRef = useRef<THREE.Mesh>(null);
@@ -544,11 +568,10 @@ function System({
 
     // planet: one turn ≈ 120 s
     if (planetRef.current) planetRef.current.rotation.y = (tl.real * Math.PI * 2) / 120;
-    planet.surface.uniforms.uTime.value = tl.real;
 
     const fade = intro && !capture ? easeOutCubic(clamp01((tl.intro - 0.3) / 1.1)) : 1;
     planet.atmosphere.uniforms.uIntensity.value = fade;
-    planet.ring.uniforms.uOpacity.value = 0.36 * fade;
+    planet.ring.uniforms.uOpacity.value = 0.85 * fade;
 
     // screen-space helpers
     const W = size.width;
@@ -646,6 +669,8 @@ function System({
     }
     bridgeRef.current.onFrame();
 
+    // count frames only once the maps are in, so nothing is ever shown untextured
+    if (textures.pending > 0) return;
     frames.current++;
     if (frames.current === 3) requestAnimationFrame(() => bridgeRef.current.onReady());
     if (capture && frames.current === 40) {
@@ -707,7 +732,7 @@ function System({
             >
               <sphereGeometry args={[m.radius, 64, 48]} />
             </mesh>
-            <mesh material={moonMats[i].atmosphere} scale={1.22}>
+            <mesh material={moonMats[i].atmosphere} scale={MOON_ATMOS}>
               <sphereGeometry args={[m.radius, 48, 32]} />
             </mesh>
           </group>

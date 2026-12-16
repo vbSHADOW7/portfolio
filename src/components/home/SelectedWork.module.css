@@ -192,6 +192,20 @@
   }
 }
 
+/* while tilting, the diagram floats a little above its panel */
+.visual[data-tilting] {
+  transform-style: preserve-3d;
+  transition: box-shadow var(--dur-ui) ease;
+}
+
+.visual[data-tilting] > * {
+  transform: translateZ(36px);
+}
+
+.visual > * {
+  transition: transform 400ms var(--ease-out);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .visual {
     transition: box-shadow var(--dur-ui) ease;

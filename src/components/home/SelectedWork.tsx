@@ -6,6 +6,7 @@ import { ExternalLink } from "../ExternalLink";
 import { Reveal } from "../Reveal";
 import { stagger } from "@/lib/stagger";
 import { ProjectVisual } from "../visuals/ProjectVisual";
+import { PanelTilt } from "./PanelTilt";
 import styles from "./SelectedWork.module.css";
 
 export function SelectedWork() {
@@ -29,10 +30,11 @@ export function SelectedWork() {
               style={accentStyle(p)}
               data-flip={i % 2 ? "" : undefined}
               data-row=""
+              data-tilt-row=""
             >
               <Reveal as="article" className={styles.grid} aria-labelledby={`row-${p.slug}`}>
                 <div className={`r ${styles.visualWrap}`}>
-                  <div className={`panel ${styles.visual}`}>
+                  <div className={`panel ${styles.visual}`} data-tilt="">
                     <ProjectVisual project={p} context="home" />
                   </div>
                 </div>
@@ -85,6 +87,7 @@ export function SelectedWork() {
             </li>
           ))}
         </ul>
+        <PanelTilt />
       </div>
     </section>
   );

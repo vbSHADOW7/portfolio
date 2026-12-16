@@ -22,23 +22,17 @@
 
 .moon {
   position: absolute;
-  right: var(--gutter);
-  top: -40px;
-  width: clamp(80px, 14vw, 160px);
+  right: calc(var(--gutter) - 30px);
+  top: -70px;
+  width: clamp(110px, 19vw, 220px);
   aspect-ratio: 1;
-  border-radius: 50%;
-  background: radial-gradient(
-    circle at 34% 30%,
-    #cfd7ec 0%,
-    #8a96ba 30%,
-    #2b3f7a 70%,
-    #0c1633 100%
-  );
-  box-shadow:
-    inset -14px -18px 30px rgba(4, 8, 26, 0.75),
-    0 0 60px color-mix(in srgb, var(--telem) 25%, transparent);
   animation: drift 14s var(--ease-in-out) infinite alternate;
   z-index: -1;
+}
+
+.moonCanvas {
+  position: absolute;
+  inset: 0;
 }
 
 @keyframes drift {

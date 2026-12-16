@@ -59,12 +59,14 @@ float fbm3(vec3 p){
 }
 `;
 
-/** Shared vertex shader for lit spheres: object-space position + world normal. */
+/** Shared vertex shader for lit spheres: uv, object-space position, world normal. */
 export const SPHERE_VERT = /* glsl */ `
+varying vec2 vUv;
 varying vec3 vObj;
 varying vec3 vNormalW;
 varying vec3 vWorld;
 void main(){
+  vUv = uv;
   vObj = position;
   vec4 w = modelMatrix * vec4(position, 1.0);
   vWorld = w.xyz;
@@ -77,62 +79,41 @@ const LIGHT = /* glsl */ `
 uniform vec3 uSunDir;
 uniform vec3 uSunColor;
 uniform vec3 uFillColor;
-// lambert with a smoothstep-softened terminator
-float softLambert(vec3 n){
+// physical lambert with a hairline-soft terminator (no ambient: space is dark)
+float sunLit(vec3 n){
   float ndl = dot(n, uSunDir);
-  return smoothstep(-0.14, 0.42, ndl) * (0.35 + 0.65 * max(ndl, 0.0));
+  return max(ndl, 0.0) * smoothstep(-0.02, 0.1, ndl);
 }
 `;
 
-/** The gas giant: latitudinal bands with domain-warped storms. */
+/** The ringed giant: a NASA map of Saturn, limb darkening, and the rings' shadow. */
 export const PLANET_FRAG = /* glsl */ `
-uniform float uTime;
-uniform vec3 uC1; // deep blue  #1B2C5C
-uniform vec3 uC2; // indigo     #2B3F7A
-uniform vec3 uC3; // violet     #6A4BD6
-uniform vec3 uHi; // highlight  #B79CFF
-uniform vec3 uRim;
-varying vec3 vObj;
+uniform sampler2D uMap;
+uniform vec3 uRingN;
+uniform float uInner;
+uniform float uOuter;
+varying vec2 vUv;
 varying vec3 vNormalW;
 varying vec3 vWorld;
-${NOISE}
 ${LIGHT}
 void main(){
-  vec3 p = normalize(vObj);
-  float lat = p.y;
-  // domain warp for swirling storms
-  vec3 q = p * 1.6 + vec3(0.0, 0.0, uTime * 0.004);
-  vec3 warp = vec3(fbm3(q + 3.1), fbm3(q + 7.7), fbm3(q + 1.9));
-  vec3 pw = p + 0.22 * warp;
-  // noise stretched along latitude: bands vary with latitude, drift with longitude
-  float n = fbm(vec3(pw.x * 1.4, pw.y * 9.0, pw.z * 1.4));
-  float band = lat * 4.6 + 0.55 * n + 0.18 * warp.x;
-  float b = 0.5 + 0.5 * sin(band * 3.14159);
-  float b2 = 0.5 + 0.5 * sin(band * 7.3 + 1.7);
-  vec3 col = mix(uC1, uC2, smoothstep(0.15, 0.85, b));
-  col = mix(col, uC3, smoothstep(0.62, 0.98, b2) * 0.55);
-  // fine streaks
-  float streak = fbm3(vec3(pw.x * 3.0, pw.y * 28.0, pw.z * 3.0));
-  col *= 0.86 + 0.22 * streak;
-  // highlights in the bright bands
-  col += uHi * smoothstep(0.55, 0.95, b * (0.6 + 0.6 * n)) * 0.22;
-  // one oval storm in the southern hemisphere
-  vec3 sc = normalize(vec3(0.62, -0.36, 0.7));
-  float sd = length((p - sc) * vec3(1.0, 2.1, 1.0));
-  float storm = smoothstep(0.24, 0.05, sd + 0.05 * warp.y);
-  col = mix(col, mix(uHi, uC3, 0.35), storm * 0.55);
-
+  vec3 albedo = texture2D(uMap, vUv).rgb;
   vec3 nrm = normalize(vNormalW);
-  float lit = softLambert(nrm);
   vec3 V = normalize(cameraPosition - vWorld);
   float ndv = max(dot(nrm, V), 0.0);
-  float fres = pow(1.0 - ndv, 3.2);
-  vec3 H = normalize(uSunDir + V);
-  float spec = pow(max(dot(nrm, H), 0.0), 48.0) * 0.12 * step(0.0, dot(nrm, uSunDir));
-
-  vec3 c = col * (0.02 + 2.2 * lit * uSunColor) + uFillColor * col * 0.1 * (1.0 - lit);
-  c += uRim * fres * (0.03 + 0.8 * lit);
-  c += uSunColor * spec;
+  // the rings' shadow: follow the ray towards the sun to the ring plane
+  float sh = 1.0;
+  float dn = dot(uSunDir, uRingN);
+  if (abs(dn) > 0.001) {
+    float t = -dot(vWorld, uRingN) / dn;
+    if (t > 0.0) {
+      float k = (length(vWorld + t * uSunDir) - uInner) / (uOuter - uInner);
+      if (k > 0.0 && k < 1.0)
+        sh = 1.0 - 0.6 * smoothstep(0.0, 0.1, k) * smoothstep(1.0, 0.85, k) * smoothstep(0.02, 0.06, abs(k - 0.62));
+    }
+  }
+  vec3 c = albedo * uSunColor * sunLit(nrm) * sh * 1.75 * (0.5 + 0.5 * pow(ndv, 0.4));
+  c += albedo * uFillColor * 0.01;
   gl_FragColor = vec4(c, 1.0);
   #include <colorspace_fragment>
 }
@@ -194,11 +175,19 @@ void main(){
   float r = length(vLocal.xy);
   float t = (r - uInner) / (uOuter - uInner);
   if (t < 0.0 || t > 1.0) discard;
-  float bands = 0.5 + 0.5 * snoise(vec3(r * 9.0, 0.0, 0.5));
-  bands = mix(bands, 0.5 + 0.5 * snoise(vec3(r * 31.0, 2.0, 0.0)), 0.45);
-  float gap = smoothstep(0.02, 0.06, abs(t - 0.62)); // a delicate Cassini-like gap
-  float edge = smoothstep(0.0, 0.08, t) * smoothstep(1.0, 0.82, t);
-  float a = (0.06 + 0.7 * bands * bands) * gap * edge;
+  // Saturn's profile, inside out: faint C ring, bright B ring, the Cassini
+  // Division, the A ring with the Encke Gap near its outer edge
+  float fine = 0.5 + 0.5 * snoise(vec3(r * 60.0, 1.0, 0.0));
+  float mid = 0.5 + 0.5 * snoise(vec3(r * 14.0, 0.0, 0.5));
+  float dens = 0.16 + 0.1 * mid;                                       // C ring
+  dens = mix(dens, 0.78 + 0.18 * mid, smoothstep(0.2, 0.25, t));        // B ring
+  dens = mix(dens, 0.06, smoothstep(0.56, 0.58, t));                    // Cassini Division
+  dens = mix(dens, 0.55 + 0.15 * mid, smoothstep(0.62, 0.64, t));       // A ring
+  dens *= 1.0 - 0.85 * (1.0 - smoothstep(0.004, 0.012, abs(t - 0.88))); // Encke Gap
+  dens *= 0.82 + 0.18 * fine;
+  float edge = smoothstep(0.0, 0.04, t) * smoothstep(1.0, 0.96, t);
+  float a = dens * edge;
+  float bands = mid;
 
   // planet shadow: is this point behind the planet as seen from the sun?
   vec3 P = vWorld - uPlanetCenter;
@@ -207,75 +196,48 @@ void main(){
   float shadow = along < 0.0 ? smoothstep(uPlanetRadius * 0.96, uPlanetRadius * 1.06, d) : 1.0;
 
   float light = 0.16 + 0.84 * shadow;
-  vec3 c = uColor * light * (0.65 + 0.5 * bands);
+  vec3 tint = mix(vec3(0.72, 0.62, 0.5), vec3(1.0, 0.94, 0.84), smoothstep(0.2, 0.5, t));
+  vec3 c = uColor * tint * light * (0.75 + 0.35 * bands);
   gl_FragColor = vec4(c * a * uOpacity, a * uOpacity);
   #include <colorspace_fragment>
 }
 `;
 
-/** Moons: one shader, a world style picks the colour ramp and features. */
+/** Moons: NASA maps. Earth adds moving clouds, ocean glint and a blue sky. */
 export const MOON_FRAG = /* glsl */ `
+uniform sampler2D uMap;
+uniform int uKind; // 0 airless, 1 Earth
 uniform float uTime;
-uniform int uWorld; // 0 verdant, 1 desert, 2 ice, 3 ocean, 4 lava, 5 rocky
-uniform float uSeed;
 uniform float uBright; // dims non-selected moons
 uniform float uAlpha;  // fades the moon in during the intro (never a black disc)
 uniform vec3 uAccent;
+varying vec2 vUv;
 varying vec3 vObj;
 varying vec3 vNormalW;
 varying vec3 vWorld;
 ${NOISE}
 ${LIGHT}
-vec3 ramp3(vec3 a, vec3 b, vec3 c, float t){
-  return t < 0.5 ? mix(a, b, t * 2.0) : mix(b, c, (t - 0.5) * 2.0);
-}
 void main(){
-  vec3 p = normalize(vObj) * 2.2 + uSeed;
-  float n = 0.5 + 0.5 * fbm(p);
-  float m = 0.5 + 0.5 * fbm(p * 2.3 + 4.0);
-  vec3 col;
-  float cloud = 0.0;
-  float emit = 0.0;
-  if (uWorld == 0) {
-    // verdant: greens and moss with gold highlights, faint cloud wisps
-    col = ramp3(vec3(0.020, 0.075, 0.030), vec3(0.090, 0.230, 0.060), vec3(0.260, 0.520, 0.150), n);
-    col = mix(col, vec3(0.910, 0.480, 0.045), smoothstep(0.70, 0.86, m) * 0.45);
-    cloud = smoothstep(0.55, 0.85, 0.5 + 0.5 * fbm3(vec3(p.x * 1.2, p.y * 3.5, p.z * 1.2) + uTime * 0.01)) * 0.35;
-  } else if (uWorld == 1) {
-    // desert: warm amber with banding, a little Mars, a little Io
-    float band = 0.5 + 0.5 * sin(normalize(vObj).y * 13.0 + n * 4.0);
-    col = ramp3(vec3(0.110, 0.030, 0.008), vec3(0.480, 0.120, 0.025), vec3(0.910, 0.480, 0.110), mix(n, band, 0.45));
-    col = mix(col, vec3(1.0, 0.65, 0.12), smoothstep(0.74, 0.9, m) * 0.5);
-    col *= 0.8 + 0.3 * smoothstep(0.3, 0.7, m);
-  } else if (uWorld == 2) {
-    // ice: pale teal with darker cracks
-    col = ramp3(vec3(0.200, 0.520, 0.540), vec3(0.480, 0.780, 0.760), vec3(0.760, 0.930, 0.920), n);
-    float ridge = 1.0 - abs(snoise(p * 2.6));
-    float crack = smoothstep(0.93, 0.985, ridge);
-    float ridge2 = 1.0 - abs(snoise(p * 5.3 + 2.0));
-    crack = max(crack, smoothstep(0.95, 0.99, ridge2) * 0.7);
-    col = mix(col, vec3(0.012, 0.090, 0.120), crack * 0.85);
-  } else if (uWorld == 3) {
-    // ocean: deep blue seas, white swirling clouds
-    col = mix(vec3(0.004, 0.030, 0.120), vec3(0.020, 0.140, 0.420), n);
-    vec3 q = normalize(vObj) * 2.0 + uSeed + vec3(uTime * 0.012, 0.0, 0.0);
-    vec3 w = vec3(fbm3(q), fbm3(q + 5.2), fbm3(q + 9.1));
-    cloud = smoothstep(0.08, 0.5, fbm(q * 1.4 + 1.8 * w)) * 0.95;
-  } else if (uWorld == 4) {
-    col = mix(vec3(0.030, 0.012, 0.010), vec3(0.140, 0.050, 0.030), n);
-    emit = smoothstep(0.92, 0.99, 1.0 - abs(snoise(p * 3.0))) ;
-  } else {
-    col = ramp3(vec3(0.060, 0.055, 0.090), vec3(0.230, 0.210, 0.300), vec3(0.500, 0.460, 0.620), n);
-  }
-  col = mix(col, vec3(0.92, 0.95, 1.0), cloud);
-
+  vec3 albedo = texture2D(uMap, vUv).rgb;
   vec3 nrm = normalize(vNormalW);
-  float lit = softLambert(nrm);
   vec3 V = normalize(cameraPosition - vWorld);
-  float fres = pow(1.0 - max(dot(nrm, V), 0.0), 3.0);
-  vec3 c = col * (0.025 + 1.8 * lit * uSunColor) + uFillColor * col * 0.12 * (1.0 - lit);
-  c += uAccent * fres * (0.06 + 0.5 * lit);
-  c += uAccent * emit * 1.6;
+  float ndl = dot(nrm, uSunDir);
+  float lit = sunLit(nrm);
+  float rim = 1.0 - max(dot(nrm, V), 0.0);
+  vec3 c = albedo * uSunColor * lit * 1.8 + albedo * uFillColor * 0.012;
+  if (uKind == 1) {
+    float ocean = smoothstep(0.02, 0.09, albedo.b - albedo.r);
+    vec3 p = normalize(vObj);
+    vec3 q = p * vec3(2.0, 3.2, 2.0) + vec3(uTime * 0.008, 0.0, 0.0);
+    float cl = fbm(q + 0.6 * vec3(fbm3(q * 1.7), fbm3(q * 1.7 + 4.0), 0.0));
+    cl = smoothstep(0.12, 0.7, cl) * 0.85;
+    vec3 H = normalize(uSunDir + V);
+    float glint = pow(max(dot(nrm, H), 0.0), 70.0) * ocean * (1.0 - cl) * step(0.0, ndl);
+    c = mix(c, uSunColor * lit * 1.9, cl * 0.9) + uSunColor * glint * 0.7;
+    c += vec3(0.18, 0.42, 1.0) * pow(rim, 2.2) * smoothstep(-0.25, 0.45, ndl) * 0.55;
+  }
+  // a thin rim in the project's colour
+  c += uAccent * pow(rim, 4.0) * 0.3 * (0.2 + 0.8 * smoothstep(-0.3, 0.5, ndl));
   gl_FragColor = vec4(c * uBright, uAlpha);
   #include <colorspace_fragment>
 }

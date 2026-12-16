@@ -17,18 +17,18 @@ test.describe("desktop", () => {
 
   test("live scene loads after idle and plays the intro once per session", async ({ page }) => {
     await page.goto("/");
-    await expect(page.locator("canvas")).toHaveCount(1, { timeout: 20_000 });
-    await expect(stage(page)).toHaveAttribute("data-ready", "", { timeout: 30_000 });
+    await expect(page.locator("#top canvas")).toHaveCount(1, { timeout: 20_000 });
+    await expect(stage(page)).toHaveAttribute("data-ready", "", { timeout: 60_000 });
     expect(await stage(page).getAttribute("data-intro")).toBe("");
     await page.reload();
-    await expect(stage(page)).toHaveAttribute("data-ready", "", { timeout: 30_000 });
+    await expect(stage(page)).toHaveAttribute("data-ready", "", { timeout: 60_000 });
     expect(await stage(page).getAttribute("data-intro")).toBeNull();
   });
 
   test("hovering a moon pauses the orbits and opens its card beside it", async ({ page }) => {
     await skipIntro(page);
     await page.goto("/");
-    await expect(stage(page)).toHaveAttribute("data-ready", "", { timeout: 30_000 });
+    await expect(stage(page)).toHaveAttribute("data-ready", "", { timeout: 60_000 });
     const link = moons(page).first();
 
     // headless software GL renders at a few fps, so poll rather than sample a fixed window
@@ -76,7 +76,7 @@ test.describe("desktop", () => {
   }) => {
     await skipIntro(page);
     await page.goto("/");
-    await expect(stage(page)).toHaveAttribute("data-ready", "", { timeout: 30_000 });
+    await expect(stage(page)).toHaveAttribute("data-ready", "", { timeout: 60_000 });
     const labels: string[] = [];
     for (let i = 0; i < 40 && labels.length < caseStudies.length; i++) {
       await page.keyboard.press("Tab");
@@ -103,7 +103,7 @@ test.describe("desktop", () => {
   }) => {
     await skipIntro(page);
     await page.goto("/");
-    await expect(stage(page)).toHaveAttribute("data-ready", "", { timeout: 30_000 });
+    await expect(stage(page)).toHaveAttribute("data-ready", "", { timeout: 60_000 });
     await moons(page).first().focus();
     await page.waitForTimeout(500);
     const inert = await moons(page).evaluateAll(
@@ -121,10 +121,17 @@ test.describe("touch", () => {
     await page.goto("/");
     // phones keep the poster until the first interaction
     await page.waitForTimeout(1500);
-    await expect(page.locator("canvas")).toHaveCount(0);
+    await expect(page.locator("#top canvas")).toHaveCount(0);
     const link = moons(page).nth(1);
+    const y0 = await page.evaluate(() => window.scrollY);
     await link.scrollIntoViewIfNeeded();
-    await link.tap();
+    // scrolling counts as the first interaction and starts the live scene: let it take over first
+    if ((await page.evaluate(() => window.scrollY)) !== y0) {
+      await expect(stage(page)).toHaveAttribute("data-ready", "", { timeout: 60_000 });
+    }
+    // a live moon never stops moving, so tap where it is now rather than wait for it to be still
+    const at = centre(await link.boundingBox());
+    await page.touchscreen.tap(at.x, at.y);
     await expect(page.locator("[data-open]")).toHaveCount(1);
     expect(new URL(page.url()).pathname).toBe("/");
     await expect(page.locator("[data-open]")).toContainText(caseStudies[1].title);
@@ -132,7 +139,10 @@ test.describe("touch", () => {
     const cb = (await page.locator("[data-open]").boundingBox())!;
     expect(cb.x).toBeGreaterThanOrEqual(0);
     expect(cb.x + cb.width).toBeLessThanOrEqual(390);
-    await link.tap();
+    // the orbits ease to a stop while a card is open; tap where the moon is now
+    await page.waitForTimeout(1500);
+    const at2 = centre(await link.boundingBox());
+    await page.touchscreen.tap(at2.x, at2.y);
     await page.waitForURL(`**/work/${caseStudies[1].slug}`);
   });
 });
@@ -143,7 +153,7 @@ test.describe("poster fallback", () => {
   async function expectPoster(page: Page) {
     await page.goto("/");
     await page.waitForTimeout(3500);
-    await expect(page.locator("canvas")).toHaveCount(0);
+    await expect(page.locator("#top canvas")).toHaveCount(0);
     const img = page.locator("[data-variant] picture img");
     await expect(img).toBeVisible();
     expect(await img.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(

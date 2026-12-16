@@ -1,6 +1,8 @@
 .main {
   position: relative;
   isolation: isolate;
+  /* the header moon may bleed into the gutter; never let it widen the page */
+  overflow-x: clip;
   padding: calc(var(--nav-h) + 32px) 0 var(--s-9);
 }
 
@@ -57,8 +59,38 @@
 }
 
 .header {
+  position: relative;
   margin-top: var(--s-7);
   max-width: 880px;
+}
+
+/* the project's moon, in the space to the right of the header */
+.planet {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + var(--s-4));
+  width: clamp(220px, 26vw, 340px);
+  aspect-ratio: 1;
+  translate: 0 -50%;
+  pointer-events: none;
+}
+
+.planetCanvas {
+  position: absolute;
+  inset: 0;
+}
+
+/* not enough room beside the header: a smaller moon up beside the "All work" link */
+@media (max-width: 1180px) {
+  .planet {
+    top: -110px;
+    left: auto;
+    right: calc(-1 * var(--s-4));
+    width: clamp(120px, 24vw, 200px);
+    translate: none;
+    z-index: -1;
+    opacity: 0.85;
+  }
 }
 
 .context {
