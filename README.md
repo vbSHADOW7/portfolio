@@ -1,5 +1,7 @@
 # Vishnu Bharadwaj, portfolio
 
+Live at https://vishnubharadwaj.vercel.app. Pushes to `main` deploy to production on Vercel.
+
 Next.js (App Router) + TypeScript, plain CSS and CSS Modules, with a WebGL "project solar system" hero (three.js via React Three Fiber). Deployed on Vercel.
 
 All copy lives in `src/content/content.ts`. Every claim there comes from the verified CV, LinkedIn and project repos; keep it that way.
@@ -13,6 +15,7 @@ All copy lives in `src/content/content.ts`. Every claim there comes from the ver
 | `npm run lint` / `npm run format` | ESLint / Prettier |
 | `npm test` | Playwright: content, links, console errors, axe, reveals, hero behaviour |
 | `npm run check:links` | Link crawl only |
+| `BASE_URL=https://vishnubharadwaj.vercel.app npm test` | Run the same suites against the live site |
 | `npm run screens` (or `SCREEN_WIDTHS=360,768 npm run screens`) | Stitched review screenshots into `screens/` |
 | `npm run build && npm run poster` | Re-render the hero poster stills and `posterLayout.json` from the live scene |
 
